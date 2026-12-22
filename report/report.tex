@@ -1,0 +1,86 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{Slip prediction that adapts while driving}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+A rover that plans a climb needs to know how much its wheels will slip on slopes it has not reached yet, on soil it cannot see. I built a predictor that compares every slip measurement with a bank of 400 simulated soils and keeps a probability for each of them. After driving a few metres on gentle ground it predicts slip on steep ground. Over 60 simulated traverses of \SI{300}{m} with a new soil every 30 to \SI{100}{m}, its error on slopes of 4 to \SI{20}{\degree} was 0.070 (RMS slip ratio) when the test soils came from the same model as the bank, against 0.227 for the average soil curve and 0.153 for a regression that forgets old data. When the test soils deviated from the model by about 25\,\%, the error rose to 0.102 and the advantage over a regression with explicit change detection almost disappeared.
+\end{abstract}
+
+\section{Problem}
+Slip depends on slope and soil. The soil part is the difficult one: Fig.~\ref{fig:curves}a shows four soils that take a wheel from almost no slip to digging in at slopes between 2 and \SI{25}{\degree}. \citet{angelova2007} predicted slip from images by learning a slip curve per terrain type, and \citet{gonzalez2018} review the wider field. A predictor trained before the mission meets two problems that this project looks at. The soil under the wheels is never exactly one of the training soils, and it changes without notice.
+
+The task is therefore to predict the whole slip curve, not only the slip at the present slope. A rover on level ground in loose sand must know that the ridge ahead is out of reach before it gets there.
+
+\section{Soil model and test drives}
+A rigid wheel (radius \SI{12.5}{cm}, width \SI{11}{cm}, load \SI{60}{N}) is modelled with Bekker's pressure-sinkage law, the shear law of Janosi and Hanamoto and the stress distribution of \citet{wong1967}. For a given soil and slope the model finds the slip at which the drawbar pull balances the weight component along the slope. If no slip below 0.95 is enough, the wheel digs in.
+
+The bank contains the curves of 400 random soils, from loose ejecta to compact regolith (Fig.~\ref{fig:curves}b). Test drives are \SI{300}{m} long with one noisy slip measurement every \SI{0.5}{m} (standard deviation 0.035). The soil changes every 30 to \SI{100}{m}. When slip exceeds 0.8 the simulated driver backs off to a gentler slope, so that steep data on weak soil are rare, as they would be in reality.
+
+There are two test sets of 200 soils each. The first is drawn from the same family as the bank. In the second, every curve is distorted by a smooth random factor with a spread of 25\,\%, which stands for everything the wheel model gets wrong.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{slip_curves}
+\caption{(a) Slip against slope for four reference soils. (b) The bank used for pre-training and its average.}\label{fig:curves}\end{figure}
+
+\section{Predictors}
+Five predictors see the same stream of slope and slip pairs.
+
+The \emph{offline average} is the mean curve of the bank and never changes. The three \emph{regressions} write a curve as the mean plus six principal components of the bank, with Gaussian priors on the coefficients that come from the bank as well. The first uses all data with equal weight, the second discounts old data by 5\,\% per sample, and the third adds a two-sided cumulative-sum test~\cite{page1954} on the residuals: an alarm throws the old data away and restarts from the prior.
+
+The \emph{soil-bank filter} keeps one probability $w_i$ per curve $c_i$ of the bank. With a measurement $y$ at slope $\alpha$ and a probability $h=0.01$ per sample that the soil has just changed,
+\begin{equation}
+w_i\ \propto\ \Bigl[(1-h)\,w_i+\frac{h}{400}\Bigr]\exp\Bigl(-\frac{(y-c_i(\alpha))^2}{2\sigma^2}\Bigr).
+\end{equation}
+The first bracket keeps a little probability on every soil, so the belief can jump to another curve within a few samples. The prediction for any slope is the weighted mean of the curves, and the probability of digging in is the weight of the curves above a slip limit.
+
+\section{Results}
+\begin{table}[t]\centering\small\caption{Prediction over 60 traverses for slopes of 4, 8, 12, 16 and \SI{20}{\degree}. A dig-in is a true slip above 0.6; it is predicted when its probability exceeds 0.2.}\label{tab:r}
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lccccc}\toprule
+& RMS error & RMS error & dig-ins missed & false alarms & time per step\\
+& same family & model mismatch & mismatch & mismatch & [\si{\micro s}]\\\midrule
+offline average & 0.227 & 0.214 & 2.8\,\% & 60.2\,\% & 18\\
+regression & 0.265 & 0.212 & 19.7\,\% & 18.2\,\% & 91\\
+regression, forgetting & 0.153 & 0.145 & 4.5\,\% & 19.6\,\% & 90\\
+regression, change detection & 0.102 & 0.107 & 1.5\,\% & 16.6\,\% & 138\\
+soil-bank filter & 0.070 & 0.102 & 2.6\,\% & 10.4\,\% & 68\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{traverse}
+\caption{One traverse with mismatched soils. Vertical lines mark soil changes. (c) Predicted slip on a \SI{15}{\degree} slope while the rover drives on gentler ground; the band is the 95\,\% interval of the filter.}\label{fig:trav}\end{figure}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{comparison}
+\caption{Results with model mismatch. (a) Error against distance since the last soil change. (b) Dig-ins missed and false alarms. (c) Error of the filter against the size of the bank.}\label{fig:comp}\end{figure}
+
+Learning from all the data without forgetting is no better than not learning (Table~\ref{tab:r}). It mixes soils and becomes confident about the mixture: its 95\,\% interval contains the truth in fewer than half of the cases. This is the main practical point of the comparison, since a regression that is updated online looks adaptive on paper.
+
+The filter reaches most of its accuracy within \SI{5}{m} of a soil change (Fig.~\ref{fig:comp}a). The regression with change detection needs about twice the distance; its alarm comes after a median of two samples, but 5 to 6\,\% of the changes are never detected because the two soils behave alike on the slopes driven.
+
+With mismatched soils the filter gives up most of its lead in error, 0.102 against 0.107. It still raises fewer false alarms than change detection (10.4\,\% against 16.6\,\%) and misses slightly more dig-ins (2.6\,\% against 1.5\,\%). Its 95\,\% interval then covers the truth in 83\,\% of cases. No curve in the bank is right any more, and the filter does not know it. The last segment of Fig.~\ref{fig:trav}c is an example: the filter settles quickly on a soil in which the wheel digs in at \SI{15}{\degree}, while the true slip is 0.8.
+
+The bank does not have to be large. Going from 100 to 400 soils changes the error from 0.106 to 0.105, and 25 soils give 0.139. The change probability $h$ hardly matters between $10^{-4}$ and $5\cdot10^{-2}$.
+
+\section{Limits}
+All data are simulated, with the same wheel model for the bank and for the test soils before distortion. The random distortion covers smooth model errors only. Slip here depends on slope and soil and on nothing else; cross-slope, turning, wheel wear and rocks are left out. A test on field data with measured slip is the obvious next step.
+
+For a rover I would use the filter and add a term for model error to its interval, learned from the size of the residuals. The code and all results are at \url{https://github.com/petermetry/rover-slip-adaptation}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
