@@ -60,5 +60,3 @@ python animate.py   # traverse.gif; needs ffmpeg
 ## Limits
 
 All data are simulated. Slip depends on slope and soil only; cross-slopes, turning, rocks and wheel wear are left out.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
