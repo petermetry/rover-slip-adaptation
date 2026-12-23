@@ -36,6 +36,11 @@ The bank contains the curves of 400 random soils, from loose ejecta to compact r
 
 There are two test sets of 200 soils each. The first is drawn from the same family as the bank. In the second, every curve is distorted by a smooth random factor with a spread of 25\,\%, which stands for everything the wheel model gets wrong.
 
+Fig.~\ref{fig:wheel} shows where the pull comes from. The soil presses on the front of the wheel and resists it, and the shear stress along the rim pushes the rover forward. Shear stress needs displacement in the soil, which means slip. At 10\,\% slip the wheel in the figure pulls with \SI{-3}{N}, which is not enough to keep it moving on level ground. At 60\,\% it reaches \SI{11}{N}, enough for a slope of \SI{10}{\degree}.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{wheel}
+\caption{Wheel model. (a,\,b) Stresses on the rim at two values of slip, lunar nominal soil. (c) Drawbar pull against slip for four soils; the line is the pull needed on a slope of \SI{10}{\degree}.}\label{fig:wheel}\end{figure}
+
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{slip_curves}
 \caption{(a) Slip against slope for four reference soils. (b) The bank used for pre-training and its average.}\label{fig:curves}\end{figure}
 
@@ -49,6 +54,11 @@ The \emph{soil-bank filter} keeps one probability $w_i$ per curve $c_i$ of the b
 w_i\ \propto\ \Bigl[(1-h)\,w_i+\frac{h}{400}\Bigr]\exp\Bigl(-\frac{(y-c_i(\alpha))^2}{2\sigma^2}\Bigr).
 \end{equation}
 The first bracket keeps a little probability on every soil, so the belief can jump to another curve within a few samples. The prediction for any slope is the weighted mean of the curves, and the probability of digging in is the weight of the curves above a slip limit.
+
+Fig.~\ref{fig:filt} follows the filter on one soil. Two measurements bring the 400 soils down to an effective number of 100, twelve bring them down to 23. All twelve were taken below \SI{10}{\degree}, yet the remaining curves agree well enough at \SI{15}{\degree} to give a dig-in there a probability of 73\,\%. The true slip at that slope is 0.63, just above the limit of 0.6.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{filter}
+\caption{The soil bank (a) before driving, (b) after two and (c) after twelve measurements. The strength of a line shows the probability of that soil.}\label{fig:filt}\end{figure}
 
 \section{Results}
 \begin{table}[t]\centering\small\caption{Prediction over 60 traverses for slopes of 4, 8, 12, 16 and \SI{20}{\degree}. A dig-in is a true slip above 0.6; it is predicted when its probability exceeds 0.2.}\label{tab:r}

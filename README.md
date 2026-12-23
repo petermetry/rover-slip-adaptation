@@ -4,7 +4,7 @@ How much will the wheels slip on the slope ahead, on soil the rover cannot see? 
 
 The best one keeps a probability for each of 400 simulated soils and updates it with every measurement. After a few metres on gentle ground it predicts slip on steep ground.
 
-![One traverse](figures/traverse.png)
+![The filter while the rover drives](figures/traverse.gif)
 
 ## Results
 
@@ -26,6 +26,18 @@ RMS error of the predicted slip on slopes of 4 to 20 deg, 60 traverses of 300 m 
 
 ![Comparison](figures/comparison.png)
 
+## How it works
+
+A wheel has to slip to pull. The soil decides how much, and the curves are steep: on the soil drawn here a slope of 10 deg already needs 60 % slip.
+
+![Stresses under the wheel](figures/wheel.png)
+
+Every measurement removes soils that do not fit. After 12 measurements on slopes below 10 deg, 23 of the 400 soils are left, and they say what will happen at 15 deg:
+
+![The soil bank](figures/filter.png)
+
+![One traverse](figures/traverse.png)
+
 Details in [`report/report.pdf`](report/report.pdf).
 
 ## Run it
@@ -35,6 +47,8 @@ pip install -r requirements.txt
 cd src
 python run.py       # builds the soil banks and runs all traverses; about 10 min
 python figures.py
+python explain.py   # wheel.png and filter.png
+python animate.py   # traverse.gif; needs ffmpeg
 ```
 
 | file | purpose |
